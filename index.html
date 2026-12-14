@@ -1624,19 +1624,26 @@ audits.unshift(record);record.findings.forEach((f,i)=>{f.id=(f.category==='Safet
 
 // SCM PC Safety & 5S secure Apps Script bridge
 const SAFETY5S_API_EXEC='https://script.google.com/macros/s/AKfycbyVgVEoHzp462j776Nbw0Fakm8vwXgvjrPJuZoJfm01uwKkVhAx00EPy-5XrBOVW4g4/exec';
-let safety5sBridgeFrame=null,safety5sBridgeReady=false,safety5sBridgeCounter=0;
+let safety5sBridgeFrame=null,safety5sBridgeReady=false,safety5sBridgeOrigin='',safety5sBridgeCounter=0;
 const safety5sBridgePending=new Map();
+function safety5sAllowedOrigin(origin){
+ try{const u=new URL(origin);return u.protocol==='https:'&&(u.hostname==='script.google.com'||u.hostname==='script.googleusercontent.com'||u.hostname.endsWith('.script.googleusercontent.com'));}catch(_){return false;}
+}
 window.addEventListener('message',function(event){
- if(event.origin!=='https://script.googleusercontent.com'&&event.origin!=='https://script.google.com')return;
  if(!safety5sBridgeFrame||event.source!==safety5sBridgeFrame.contentWindow)return;
  const msg=event.data||{};
  if(msg.channel!=='SCMPC_SAFETY5S')return;
- if(msg.ready){safety5sBridgeReady=true;return;}
+ if(!safety5sAllowedOrigin(event.origin))return;
+ if(msg.ready===true||msg.type==='READY'){safety5sBridgeOrigin=event.origin;safety5sBridgeReady=true;return;}
  const pending=safety5sBridgePending.get(msg.requestId);if(!pending)return;
  clearTimeout(pending.timer);safety5sBridgePending.delete(msg.requestId);
  if(msg.result&&msg.result.ok)pending.resolve(msg.result.data);
  else pending.reject(new Error(msg.result&&msg.result.error||'Safety & 5S API request failed.'));
 });
+function safety5sSendHello(){
+ if(!safety5sBridgeFrame||!safety5sBridgeFrame.contentWindow)return;
+ try{safety5sBridgeFrame.contentWindow.postMessage({channel:'SCMPC_SAFETY5S',type:'HELLO'},'*');}catch(e){console.warn('Safety 5S HELLO failed:',e);}
+}
 function initSafety5SBridge(){
  if(safety5sBridgeFrame)return;
  safety5sBridgeFrame=document.createElement('iframe');
@@ -1644,6 +1651,10 @@ function initSafety5SBridge(){
  safety5sBridgeFrame.setAttribute('aria-hidden','true');
  safety5sBridgeFrame.style.cssText='position:absolute;width:1px;height:1px;left:-10000px;top:-10000px;border:0;';
  safety5sBridgeFrame.src=SAFETY5S_API_EXEC+'?bridge=1';
+ safety5sBridgeFrame.addEventListener('load',function(){
+  safety5sSendHello();
+  [300,900,1800,3500,6000].forEach(ms=>setTimeout(function(){if(!safety5sBridgeReady)safety5sSendHello();},ms));
+ });
  document.body.appendChild(safety5sBridgeFrame);
 }
 function safety5sApi(action,payload={}){
@@ -1653,7 +1664,7 @@ function safety5sApi(action,payload={}){
   const timer=setTimeout(()=>{safety5sBridgePending.delete(requestId);reject(new Error('API bridge timeout. Check Apps Script deployment and access.'));},30000);
   safety5sBridgePending.set(requestId,{resolve,reject,timer});
   let tries=0;
-  const send=()=>{if(safety5sBridgeReady){safety5sBridgeFrame.contentWindow.postMessage({channel:'SCMPC_SAFETY5S',requestId,action,payload},'https://script.googleusercontent.com');}
+  const send=()=>{if(safety5sBridgeReady&&safety5sBridgeOrigin){safety5sBridgeFrame.contentWindow.postMessage({channel:'SCMPC_SAFETY5S',requestId,action,payload},safety5sBridgeOrigin);}
    else if(++tries<40)setTimeout(send,250);else{clearTimeout(timer);safety5sBridgePending.delete(requestId);reject(new Error('Apps Script bridge did not become ready.'));}};
   send();
  });
