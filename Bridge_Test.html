@@ -11,7 +11,7 @@ const status=document.getElementById('status'),out=document.getElementById('outp
 const loginBtn=document.getElementById('login'),dataBtn=document.getElementById('getdata'),logoutBtn=document.getElementById('logout');
 let ready=false,bridgeOrigin='',token='',counter=0;const pending=new Map();
 function show(v){out.textContent=typeof v==='string'?v:JSON.stringify(v,null,2)}
-function allowedOrigin(origin){try{const u=new URL(origin);return u.protocol==='https:'&&(u.hostname==='script.google.com'||u.hostname==='script.googleusercontent.com'||u.hostname.endsWith('.script.googleusercontent.com'))}catch(_){return false}}
+function allowedOrigin(origin){try{const u=new URL(origin),h=u.hostname.toLowerCase();return u.protocol==='https:'&&(h==='script.google.com'||h==='script.googleusercontent.com'||h.endsWith('.script.googleusercontent.com')||h.endsWith('-script.googleusercontent.com'))}catch(_){return false}}
 function hello(frame){try{frame.contentWindow.postMessage({channel:CHANNEL,type:'HELLO'},'*')}catch(e){show({handshakeError:String(e)})}}
 window.addEventListener('message',e=>{
   const m=e.data||{};
