@@ -5,14 +5,28 @@
 <label for="username">Username</label><input id="username" autocomplete="username" placeholder="Admin / username kumpulan"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Masukkan password">
 <button id="login" disabled>Test Login</button><button id="getdata" disabled>Test Get Data</button><button id="logout" disabled>Logout</button><h3>Keputusan</h3><pre id="output">Menunggu bridge…</pre></main>
 <script>(function(){
-const EXEC='https://script.google.com/macros/s/AKfycbwESpUbWjkrggKQtoNrUKHaoMcAch8a_SxUdT8iuFRlM_Q1-0ltC2smIYT1qewTJD-_/exec';const CHANNEL='SCMPC_SAFETY5S';
-const frame=document.createElement('iframe');frame.title='Safety 5S API bridge';frame.src=EXEC+'?bridge=1';document.body.appendChild(frame);
-const status=document.getElementById('status'),out=document.getElementById('output'),loginBtn=document.getElementById('login'),dataBtn=document.getElementById('getdata'),logoutBtn=document.getElementById('logout');let ready=false,bridgeOrigin='',token='',counter=0;const pending=new Map();
-function show(v){out.textContent=typeof v==='string'?v:JSON.stringify(v,null,2)}function allowedOrigin(origin){try{const u=new URL(origin);return u.protocol==='https:'&&(u.hostname==='script.google.com'||u.hostname==='script.googleusercontent.com'||u.hostname.endsWith('.script.googleusercontent.com'));}catch(_){return false}}
-window.addEventListener('message',e=>{if(!allowedOrigin(e.origin))return;const m=e.data||{};if(m.channel!==CHANNEL)return;if(m.ready){bridgeOrigin=e.origin;ready=true;status.textContent='Bridge READY — Apps Script berjaya dihubungkan.';loginBtn.disabled=false;show('Bridge READY. Boleh uji login.');return}const p=pending.get(m.requestId);if(!p)return;pending.delete(m.requestId);clearTimeout(p.timer);if(m.result&&m.result.ok)p.resolve(m.result.data);else p.reject(new Error(m.result&&m.result.error||'API request failed'))});
+const EXEC='https://script.google.com/macros/s/AKfycbwESpUbWjkrggKQtoNrUKHaoMcAch8a_SxUdT8iuFRlM_Q1-0ltC2smIYT1qewTJD-_/exec';
+const CHANNEL='SCMPC_SAFETY5S';
+const status=document.getElementById('status'),out=document.getElementById('output');
+const loginBtn=document.getElementById('login'),dataBtn=document.getElementById('getdata'),logoutBtn=document.getElementById('logout');
+let ready=false,bridgeOrigin='',token='',counter=0;const pending=new Map();
+function show(v){out.textContent=typeof v==='string'?v:JSON.stringify(v,null,2)}
+function allowedOrigin(origin){try{const u=new URL(origin);return u.protocol==='https:'&&(u.hostname==='script.google.com'||u.hostname==='script.googleusercontent.com'||u.hostname.endsWith('.script.googleusercontent.com'))}catch(_){return false}}
+function hello(frame){try{frame.contentWindow.postMessage({channel:CHANNEL,type:'HELLO'},'*')}catch(e){show({handshakeError:String(e)})}}
+window.addEventListener('message',e=>{
+  const m=e.data||{};
+  if(m.channel!==CHANNEL)return;
+  if(!allowedOrigin(e.origin)){show({diagnostic:'Bridge message received from unrecognised origin',origin:e.origin,hostname:(()=>{try{return new URL(e.origin).hostname}catch(_){return ''}})()});return}
+  if(m.ready||m.type==='READY'){bridgeOrigin=e.origin;ready=true;status.textContent='Bridge READY — Apps Script berjaya dihubungkan.';loginBtn.disabled=false;show({bridge:'READY',origin:e.origin});return}
+  const p=pending.get(m.requestId);if(!p)return;pending.delete(m.requestId);clearTimeout(p.timer);
+  if(m.result&&m.result.ok)p.resolve(m.result.data);else p.reject(new Error(m.result&&m.result.error||'API request failed'));
+});
+const frame=document.createElement('iframe');frame.title='Safety 5S API bridge';frame.src=EXEC+'?bridge=1';
+frame.addEventListener('load',()=>{hello(frame);[300,900,1800,3500,6000].forEach(ms=>setTimeout(()=>{if(!ready)hello(frame)},ms))});
+document.body.appendChild(frame);
 function call(action,payload){return new Promise((resolve,reject)=>{if(!ready||!bridgeOrigin)return reject(new Error('Bridge belum ready.'));const id='test-'+Date.now()+'-'+(++counter),timer=setTimeout(()=>{pending.delete(id);reject(new Error('Timeout menunggu Apps Script.'))},30000);pending.set(id,{resolve,reject,timer});frame.contentWindow.postMessage({channel:CHANNEL,requestId:id,action,payload},bridgeOrigin)})}
 loginBtn.onclick=async()=>{loginBtn.disabled=true;try{const r=await call('login',{username:document.getElementById('username').value,password:document.getElementById('password').value});token=r.token;document.getElementById('password').value='';dataBtn.disabled=false;logoutBtn.disabled=false;show({login:'SUCCESS',user:r.user,expiresIn:r.expiresIn});status.textContent='Login berjaya.'}catch(e){show('LOGIN FAILED: '+e.message)}finally{loginBtn.disabled=!ready}};
 dataBtn.onclick=async()=>{dataBtn.disabled=true;try{const r=await call('getData',{token});show({getData:'SUCCESS',auditCount:(r.audits||[]).length,findingCount:(r.findings||[]).length,serverTime:r.serverTime})}catch(e){show('GET DATA FAILED: '+e.message)}finally{dataBtn.disabled=!token}};
 logoutBtn.onclick=async()=>{logoutBtn.disabled=true;try{const r=await call('logout',{token});token='';dataBtn.disabled=true;show({logout:'SUCCESS',result:r});status.textContent='Logout berjaya.'}catch(e){show('LOGOUT FAILED: '+e.message);logoutBtn.disabled=false}};
-setTimeout(()=>{if(!ready){status.textContent='Bridge belum memberi isyarat READY.';show({diagnostic:'No READY message received',iframeUrl:EXEC+'?bridge=1',hint:'Semak deployment Web App versi terkini.'})}},15000);
+setTimeout(()=>{if(!ready){status.textContent='Bridge belum memberi isyarat READY.';show({diagnostic:'Handshake HELLO dihantar tetapi READY tidak diterima',iframeUrl:EXEC+'?bridge=1',hint:'Semak mesej origin/iframe dan pastikan backend v1.4.4 telah dideploy.'})}},15000);
 })();</script></body></html>
