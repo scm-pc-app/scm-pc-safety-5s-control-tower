@@ -1627,13 +1627,23 @@ const SAFETY5S_API_EXEC='https://script.google.com/macros/s/AKfycbyVgVEoHzp462j7
 let safety5sBridgeFrame=null,safety5sBridgeReady=false,safety5sBridgeOrigin='',safety5sBridgeCounter=0;
 const safety5sBridgePending=new Map();
 function safety5sAllowedOrigin(origin){
- try{const u=new URL(origin);return u.protocol==='https:'&&(u.hostname==='script.google.com'||u.hostname==='script.googleusercontent.com'||u.hostname.endsWith('.script.googleusercontent.com'));}catch(_){return false;}
+ try{
+  const u=new URL(origin),h=u.hostname.toLowerCase();
+  // Apps Script may serve HTMLService from a regional/temporary
+  // hostname such as n-<id>-script.googleusercontent.com.
+  return u.protocol==='https:'&&(
+   h==='script.google.com'||
+   h==='script.googleusercontent.com'||
+   h.endsWith('.script.googleusercontent.com')||
+   h.endsWith('-script.googleusercontent.com')
+  );
+ }catch(_){return false;}
 }
 window.addEventListener('message',function(event){
  if(!safety5sBridgeFrame||event.source!==safety5sBridgeFrame.contentWindow)return;
  const msg=event.data||{};
  if(msg.channel!=='SCMPC_SAFETY5S')return;
- if(!safety5sAllowedOrigin(event.origin))return;
+ if(!safety5sAllowedOrigin(event.origin)){console.warn('SCM PC Safety 5S bridge rejected origin:',event.origin);return;}
  if(msg.ready===true||msg.type==='READY'){safety5sBridgeOrigin=event.origin;safety5sBridgeReady=true;return;}
  const pending=safety5sBridgePending.get(msg.requestId);if(!pending)return;
  clearTimeout(pending.timer);safety5sBridgePending.delete(msg.requestId);
