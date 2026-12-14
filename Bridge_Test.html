@@ -5,7 +5,7 @@
 <label for="username">Username</label><input id="username" autocomplete="username" placeholder="Admin / username kumpulan"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Masukkan password">
 <button id="login" disabled>Test Login</button><button id="getdata" disabled>Test Get Data</button><button id="logout" disabled>Logout</button><h3>Keputusan</h3><pre id="output">Menunggu bridge…</pre></main>
 <script>(function(){
-const EXEC='https://script.google.com/macros/s/AKfycbwESpUbWjkrggKQtoNrUKHaoMcAch8a_SxUdT8iuFRlM_Q1-0ltC2smIYT1qewTJD-_/exec';
+const EXEC='https://script.google.com/macros/s/AKfycbyVgVEoHzp462j776Nbw0Fakm8vwXgvjrPJuZoJfm01uwKkVhAx00EPy-5XrBOVW4g4/exec';
 const CHANNEL='SCMPC_SAFETY5S';
 const status=document.getElementById('status'),out=document.getElementById('output');
 const loginBtn=document.getElementById('login'),dataBtn=document.getElementById('getdata'),logoutBtn=document.getElementById('logout');
@@ -16,6 +16,7 @@ function hello(frame){try{frame.contentWindow.postMessage({channel:CHANNEL,type:
 window.addEventListener('message',e=>{
   const m=e.data||{};
   if(m.channel!==CHANNEL)return;
+  if(!frame || e.source!==frame.contentWindow)return;
   if(!allowedOrigin(e.origin)){show({diagnostic:'Bridge message received from unrecognised origin',origin:e.origin,hostname:(()=>{try{return new URL(e.origin).hostname}catch(_){return ''}})()});return}
   if(m.ready||m.type==='READY'){bridgeOrigin=e.origin;ready=true;status.textContent='Bridge READY — Apps Script berjaya dihubungkan.';loginBtn.disabled=false;show({bridge:'READY',origin:e.origin});return}
   const p=pending.get(m.requestId);if(!p)return;pending.delete(m.requestId);clearTimeout(p.timer);
